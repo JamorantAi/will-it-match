@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Will It Match? — Try before you buy</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#faf7f2;color:#222}header{padding:28px 20px;background:#111;color:#fff}main{max-width:980px;margin:auto;padding:16px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}.card{background:#fff;border:2px solid #eee;border-radius:12px;padding:10px;cursor:pointer}.card.sel{border-color:#e91e63}.card img{width:100%;height:180px;object-fit:cover;border-radius:8px}.sw{height:56px;border-radius:8px}button{background:#e91e63;color:#fff;border:0;padding:12px 20px;border-radius:8px;font-size:16px;cursor:pointer}button:disabled{background:#999}#result,#tryon{background:#fff;border-radius:12px;padding:16px;margin-top:16px;display:none}.score{font-size:42px;font-weight:700;color:#e91e63}.badge{display:inline-block;background:#111;color:#fff;padding:2px 8px;border-radius:20px;font-size:12px}img.out{max-width:420px;width:100%;border-radius:12px}</style></head>
+<body><header><h1>Will It Match?</h1><p>Before you buy it, see how many outfits it unlocks — then <b>try it on with Clothsy AI</b>. ΔOutfits · duplication rate · cost-per-wear · real virtual try-on.</p></header>
+<main><h2>Your wardrobe</h2><div class="grid" id="wardrobe"></div>
+<h2>Candidate items — pick one</h2><div class="grid" id="cands"></div>
+<p><button onclick="evaluate()">Score it against my wardrobe</button></p><div id="result"></div>
+<div id="tryon"><h2>Try it on (Clothsy AI)</h2>
+<p>Upload a full-length photo of yourself, or use our demo model photo. <span class="badge">AI-generated try-on</span></p>
+<p><input type="file" id="photo" accept="image/jpeg,image/png"> <label><input type="checkbox" id="consent"> I am 18+ (or have guardian permission) and consent to this photo being used for the try-on</label></p>
+<p><button id="tryBtn" onclick="tryOn()">Try on selected item</button> <span id="status"></span></p>
+<div id="tryOut"></div></div></main>
+<script>
+const WORKER='https://will-it-match-tryon.aihjmaixj.workers.dev';
+const wardrobe=[
+{n:'White shirt',c:'#f5f5f5',cat:'top',style:['work','minimal'],price:45,worn:24},
+{n:'Black trousers',c:'#222',cat:'bottom',style:['work','minimal'],price:60,worn:20},
+{n:'Jeans',c:'#3b5bdb',cat:'bottom',style:['casual'],price:55,worn:30},
+{n:'Beige knit',c:'#e6d5b8',cat:'top',style:['soft','minimal'],price:65,worn:12},
+{n:'White sneakers',c:'#fff',cat:'shoes',style:['casual','minimal'],price:75,worn:40},
+{n:'Black loafers',c:'#111',cat:'shoes',style:['work'],price:90,worn:15},
+{n:'Camel coat',c:'#c19a6b',cat:'outer',style:['work','soft'],price:190,worn:8},
+{n:'Striped tee',c:'#87ceeb',cat:'top',style:['casual'],price:25,worn:18}];
+const cands=[
+{n:'Burgundy knit dress',img:'assets/garment.jpg',cat:'dress',style:['soft','work'],price:105},
+{n:'Neon green hoodie',img:'assets/hoodie.jpg',cat:'top',style:['street'],price:70},
+{n:'Navy blazer',img:'assets/blazer.jpg',cat:'outer',style:['work','minimal'],price:135},
+{n:'Floral midi skirt',img:'assets/skirt.jpg',cat:'bottom',style:['soft'],price:58}];
+let sel=0,lastScore=null;
+function renderW(){wardrobeEl.innerHTML=wardrobe.map(it=>`<div class="card"><div class="sw" style="background:${it.c};border:1px solid #ddd"></div><b>${it.n}</b><br>$${it.price} · worn ${it.worn}×<br><small>${it.style.join(' / ')}</small></div>`).join('')}
+const wardrobeEl=document.getElementById('wardrobe'),candsEl=document.getElementById('cands');
+function renderC(){candsEl.innerHTML=cands.map((it,i)=>`<div class="card ${i===sel?'sel':''}" onclick="sel=${i};renderC()"><img src="${it.img}"><b>${it.n}</b><br>$${it.price}<br><small>${it.style.join(' / ')}</small></div>`).join('')}
+renderW();renderC();
+function compat(a,b){let s=a.style.filter(x=>b.style.includes(x)).length*30;if(a.cat!==b.cat)s+=25;return Math.min(s,100)}
+function evaluate(){const c=cands[sel];const partners=wardrobe.map(w=>({w,s:compat(c,w)})).filter(x=>x.s>=55).sort((a,b)=>b.s-a.s);
+const dup=wardrobe.filter(w=>w.cat===c.cat&&w.style.some(x=>c.style.includes(x))).length;
+const delta=partners.length*2;const wears=Math.max(4,partners.length*6);const cpw=(c.price/wears).toFixed(2);
+const score=Math.max(5,Math.min(98,Math.round(partners.length*14-dup*9+30)));lastScore=score;
+const verdict=score>=65?'BUY — it earns its place':score>=40?'THINK — only if you love it':'SKIP — it will sit in the closet';
+const r=document.getElementById('result');r.style.display='block';
+r.innerHTML=`<div class="score">${score}/100</div><h3>${c.n}: ${verdict}</h3><p>ΔOutfits unlocked: <b>+${delta}</b> · Duplication: <b>${dup}</b> similar owned · Est. cost-per-wear: <b>$${cpw}</b></p><p>Best partners: ${partners.map(x=>x.w.n).join(', ')||'none strong'}</p><p>Now see it on you ↓</p>`;
+document.getElementById('tryon').style.display='block';r.scrollIntoView({behavior:'smooth'})}
+async function tryOn(){const st=document.getElementById('status'),out=document.getElementById('tryOut'),btn=document.getElementById('tryBtn');
+if(!document.getElementById('consent').checked){st.textContent='Please tick the consent box first.';return}
+btn.disabled=true;st.textContent='Calling Clothsy AI try-on… (up to ~45s)';
+try{const fd=new FormData();const f=document.getElementById('photo').files[0];
+if(f)fd.append('person',f);else{const b=await(await fetch('assets/person.jpg')).blob();fd.append('person',b,'person.jpg')}
+const gb=await(await fetch(cands[sel].img)).blob();fd.append('garment',gb,'garment.jpg');
+fd.append('title',cands[sel].n);fd.append('consent','true');
+const res=await fetch(WORKER,{method:'POST',body:fd});const d=await res.json();
+if(!res.ok||!d.resultUrl)throw new Error(d.error||'try-on failed');
+st.textContent='Done — powered by Clothsy AI.';
+out.innerHTML=`<p><span class="badge">AI-generated try-on</span></p><img class="out" src="${d.resultUrl}"><p><b>${cands[sel].n}</b> on you. Wardrobe score: <b>${lastScore??'—'}/100</b>. ${lastScore>=65?'Verdict: BUY.':lastScore>=40?'Verdict: THINK.':'Verdict: SKIP.'}</p>`;
+}catch(e){st.textContent='Try-on failed: '+e.message}btn.disabled=false}
+</script></body></html>
