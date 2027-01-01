@@ -20,3 +20,7 @@ Before you buy it, see how many outfits it actually unlocks — then try it on w
 **What's next:** real wardrobe photo import, size/fit notes from try-on, price-drop alerts for high-score items, retailer embed widget.
 
 Built for HackTheFashion Global '26.
+
+
+**Live demo:** https://jamorantai.github.io/will-it-match/
+**Demo video:** https://youtu.be/6L6pmCRXaoI
